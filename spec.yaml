@@ -40,7 +40,7 @@ requirements:
   # 2.39.4: the storyboard shows tile times in the time range's timezone, not UTC
   # (2.39.3 added its PNG download button).
   - name: ecoscope-platform
-    version: ">=2.39.4,<3.0.0"
+    version: ">=2.49.0,<3.0.0"
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   # ecoscope-platform requires pydeck==0.9.2, which is only on conda-forge;
@@ -160,6 +160,8 @@ workflow:
           input_column_name: event_type_display
           output_column_name: event_type_color
           colormap: ${{ workflow.event_type_colors.return }}
+          no_data_color: null
+          no_data_value: null
 
       - id: persist_incident_events
         task: persist_df
@@ -168,6 +170,8 @@ workflow:
           filetype: geoparquet
           filename: incident_events
           root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+          columns: null
+          sanitize: false
 
       - id: incidents_split
         task: split_groups

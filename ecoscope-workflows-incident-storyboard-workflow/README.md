@@ -5,20 +5,21 @@
 
 ```yaml
 # fingerprint:
-artifacts_sha256_basic: d78bf7b634c67f8c2db83bb7895a2c6bb54057f242947ca2c7880ba45b8043a4
-artifacts_sha256_strict: f8986e7ea9643f04854a3c07d404ceefe9c7be9075ad52eac41aa1c3f3ee9d3e
+artifacts_sha256_basic: a2450bacdbec3a5e5b2d2a288a970a33541fbbac1fb1b95e3b59049a3b830610
+artifacts_sha256_strict: 53d5b5782feac7b456ee6db948052a3181cd7cdfc612bec655ddb5fa694af8b4
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
-  version: {version: ==2.39.4}
+  version: {version: ==2.49.1}
 - channel: conda-forge
   name: pydeck
   version: {version: ==0.9.2}
 params_sha256: 3a9d4c0650b90c4d20fdafff1b81f6d11bb43e5f182dea9cdd40c6c119521542
-spec_sha256: 870640714086cc92dc29054d636a79a9d6d89033408c09eec632eed8bfca6298
+spec_sha256: 11c61e34cdfa708144b72de6315073b5f0b05be3d4c2800e2ce332de66b6bc27
 
 ```
 
 # ecoscope-workflows-incident-storyboard-workflow
 
 ![](graph.png)
+
