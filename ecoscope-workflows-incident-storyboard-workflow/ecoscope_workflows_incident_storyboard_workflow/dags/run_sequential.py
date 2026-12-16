@@ -51,7 +51,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("workflow_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -59,6 +58,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("workflow_details") or {}))
         .call()
     )
@@ -68,7 +68,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("er_client")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -76,6 +75,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("er_client") or {}))
         .call()
     )
@@ -85,7 +85,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("time_range")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -93,6 +92,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(time_format="%d %b %Y %H:%M:%S %Z", **(params.get("time_range") or {}))
         .call()
     )
@@ -102,7 +102,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("get_timezone")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -110,6 +109,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(time_range=time_range, **(params.get("get_timezone") or {}))
         .call()
     )
@@ -119,7 +119,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("groupers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -127,6 +126,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("groupers") or {}))
         .call()
     )
@@ -136,7 +136,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("incident_events")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -144,6 +143,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             client=er_client,
             time_range=time_range,
@@ -154,12 +154,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del er_client
+
     events_local_time = (
         task(convert_values_to_timezone)
         .validate()
         .set_task_instance_id("events_local_time")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -167,6 +168,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=incident_events,
             timezone=get_timezone,
@@ -176,12 +178,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del get_timezone, incident_events
+
     event_type_colors = (
         task(color_map_by_frequency)
         .validate()
         .set_task_instance_id("event_type_colors")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -189,6 +192,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=events_local_time,
             input_column_name="event_type_display",
@@ -220,7 +224,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("incident_data")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -228,22 +231,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=events_local_time,
             input_column_name="event_type_display",
             output_column_name="event_type_color",
             colormap=event_type_colors,
+            no_data_color=None,
+            no_data_value=None,
             **(params.get("incident_data") or {}),
         )
         .call()
     )
+
+    del events_local_time, event_type_colors
 
     persist_incident_events = (
         task(persist_df)
         .validate()
         .set_task_instance_id("persist_incident_events")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -251,11 +258,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=incident_data,
             filetype="geoparquet",
             filename="incident_events",
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            columns=None,
+            sanitize=False,
             **(params.get("persist_incident_events") or {}),
         )
         .call()
@@ -266,7 +276,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("incidents_split")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -274,18 +283,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=incident_data, groupers=groupers, **(params.get("incidents_split") or {})
         )
         .call()
     )
 
+    del incident_data
+
     storyboards = (
         task(draw_incident_storyboard)
         .validate()
         .set_task_instance_id("storyboards")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -293,6 +304,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             group_column="incident",
             group_time_column="incident_time",
@@ -307,12 +319,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["dataframe"], argvalues=incidents_split)
     )
 
+    del incidents_split
+
     storyboards_html = (
         task(persist_text)
         .validate()
         .set_task_instance_id("storyboards_html")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -320,6 +333,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename_suffix="incident_storyboards",
@@ -328,62 +342,69 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["text"], argvalues=storyboards)
     )
 
+    del storyboards
+
     storyboards_widget = (
         task(create_plot_widget_single_view)
         .validate()
         .set_task_instance_id("storyboards_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             title="Incident storyboards", **(params.get("storyboards_widget") or {})
         )
         .map(argnames=["view", "data"], argvalues=storyboards_html)
     )
 
+    del storyboards_html
+
     storyboards_merged = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("storyboards_merged")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(widgets=storyboards_widget, **(params.get("storyboards_merged") or {}))
         .call()
     )
+
+    del storyboards_widget
 
     events_file = (
         task(create_files_single_view)
         .validate()
         .set_task_instance_id("events_file")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(files=persist_incident_events, **(params.get("events_file") or {}))
         .call()
     )
+
+    del persist_incident_events
 
     dashboard = (
         task(gather_dashboard)
         .validate()
         .set_task_instance_id("dashboard")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -391,6 +412,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             details=workflow_details,
             widgets=[storyboards_merged],
@@ -401,5 +423,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .call()
     )
+
+    del workflow_details, time_range, groupers, storyboards_merged, events_file
 
     return dashboard
